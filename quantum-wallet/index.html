@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quantum Wallet</title>
+<meta name="description" content="Quantum Wallet: the post-quantum wallet for Elysium. Funds held in an on-chain vault that only accepts hash-based WOTS+ signatures.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Quantum Wallet · post-quantum wallet on Elysium">
+<meta property="og:description" content="Your keys, quantum-proof. Hash-based WOTS+ signatures, a 1,024-key Merkle tree and vault rules, computed in your browser.">
+<meta property="og:image" content="/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="/og.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Onest:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<style>
+/* VOICE  cinématique et sûr de lui, comme Sexte : de l'air, des grands titres serif, de la précision
+   IDEA   une aube vue depuis l'orbite au-dessus d'Elysium, puis la serrure du coffre qui se construit
+   PICTURE la planète en shader plein écran, le théâtre de particules, les traînées de blocs
+   COLOUR nuit #060c11, crème #ede5d4, glace #9fdcf0, vert Elysium seulement pour le « live »
+   TYPE   Instrument Serif (italique en glace) pour les titres, Onest pour le texte, IBM Plex Mono pour les étiquettes
+   LAYOUT héro plein écran, sections larges à coins d'équerre, tout empilé sous 900px */
+:root{color-scheme:dark;--ink:#ede5d4;--ink2:#9db0b5;--paper:#060c11;--p2:#0b161d;--p3:#10202a;--line:#18303b;--acc:#9fdcf0;--accl:#16313b;--night:#060b10;--cream:#f3e9d6;--g:#3ef0a1;--bad:#ff9b8a;--serif:"Instrument Serif",Georgia,serif;--mono:"IBM Plex Mono",ui-monospace,monospace;--ease:cubic-bezier(.2,.8,.2,1);--pad:max(18px,3vw)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.55 Onest,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+::selection{background:var(--ink);color:var(--night)}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+canvas{display:block}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.lbl{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 var(--pad)}
+em{font-style:italic;color:var(--acc)}
+/* nav */
+.nav{position:fixed;inset:0 0 auto;z-index:30;transition:background .4s,border-color .4s;border-bottom:1px solid transparent}
+.nav.solid{background:rgba(6,12,17,.82);backdrop-filter:blur(14px);border-color:var(--line)}
+.nav .in{display:flex;align-items:center;gap:30px;height:64px;max-width:1320px;margin:0 auto;padding:0 var(--pad)}
+.brand{display:flex;align-items:center;gap:10px;font:400 26px/1 var(--serif);letter-spacing:-.01em;flex:none}
+.links{display:flex;gap:26px;flex:1;justify-content:center}
+.links a{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#b8c6c9;padding:8px 0;transition:color .2s}
+.links a:hover{color:var(--ink)}
+.right{display:flex;gap:8px;align-items:center;margin-left:auto}
+.lang{display:flex;border:1px solid rgba(237,229,212,.3)}
+.lang button{font:500 11px var(--mono);letter-spacing:.1em;padding:0 9px;min-height:34px;color:var(--ink2)}
+.lang button.on{background:var(--ink);color:var(--night)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:500 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;padding:0 18px;min-height:46px;border:1px solid rgba(237,229,212,.55);background:rgba(237,229,212,.04);box-shadow:3px 3px 0 rgba(159,220,240,.35);transition:transform .15s var(--ease),box-shadow .15s,background .2s;white-space:nowrap}
+.btn:hover{background:var(--accl);transform:translate(-1px,-1px);box-shadow:4px 4px 0 rgba(159,220,240,.5)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 rgba(159,220,240,.4)}
+.btn.sky{background:var(--acc);color:var(--night);border-color:var(--acc);box-shadow:3px 3px 0 var(--cream)}
+.btn.sky:hover{background:#b6e7f6}
+.btn.sm{min-height:36px;padding:0 12px;font-size:11px;box-shadow:2px 2px 0 rgba(159,220,240,.35)}
+.btn.sm.sky{box-shadow:2px 2px 0 var(--cream)}
+@media(max-width:1000px){.links{display:none}}
+@media(max-width:560px){.right .btn:not(.sky){display:none}.brand span{display:none}}
+/* hero */
+.hero{position:relative;min-height:max(100svh,760px);display:grid;align-items:start;padding:clamp(120px,18vh,180px) 0 120px;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 40% 120%,#1b3d4b,#060c11 60%)}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:140px;background:linear-gradient(transparent,var(--paper));z-index:0;pointer-events:none}
+.hero-in{position:relative;z-index:2;max-width:1320px;width:100%;margin:0 auto;padding:0 var(--pad)}
+.kicker{display:inline-flex;align-items:center;gap:12px;color:#b8c6c9;margin-bottom:26px}
+.kicker i{width:60px;border-top:1px solid #b8c6c9}
+.kicker .dot{width:7px;height:7px;border-radius:50%;background:var(--g);box-shadow:0 0 10px var(--g);animation:pu 2s ease-in-out infinite}
+@keyframes pu{50%{opacity:.35}}
+h1{font:400 clamp(58px,9vw,148px)/.9 var(--serif);letter-spacing:-.025em;margin:0;max-width:10em}
+h1 .ln{display:block;overflow:hidden;padding-bottom:.06em}
+h1 .ln>span{display:inline-block;transform:translateY(110%);transition:transform 1.2s var(--ease)}
+.ready h1 .ln>span{transform:none}
+.ready h1 .ln:nth-child(2)>span{transition-delay:.12s}
+.hero .lead{max-width:470px;color:#c9d3d4;font-size:17px;margin:28px 0 0}
+.hctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:34px}
+.fade{opacity:0;transform:translateY(12px);transition:opacity 1s var(--ease) .5s,transform 1s var(--ease) .5s}
+.ready .fade{opacity:1;transform:none}
+.hmeta{position:absolute;z-index:2;right:max(var(--pad),calc((100% - 1320px)/2 + var(--pad)));bottom:34px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.chip{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid rgba(159,220,240,.35);background:rgba(6,12,17,.55);backdrop-filter:blur(6px);font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#cfdadc}
+.chip b{font-weight:600;color:var(--night);background:var(--acc);padding:1px 6px}
+.cue{position:absolute;left:max(var(--pad),calc((100% - 1320px)/2 + var(--pad)));bottom:34px;z-index:2;color:#b8c6c9}
+@media(max-width:700px){.hmeta{left:var(--pad);right:auto;bottom:24px}.cue{display:none}}
+/* sections */
+.sec{padding:clamp(70px,10vw,140px) 0}
+.brk{position:relative;display:flex;justify-content:space-between;gap:20px;padding-top:26px;margin-bottom:28px}
+.brk::before,.brk::after{content:"";position:absolute;top:0;width:12px;height:12px;border:1px solid var(--ink2)}
+.brk::before{left:0;border-right:0;border-bottom:0}
+.brk::after{right:0;border-left:0;border-bottom:0}
+.hd{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:end;margin-bottom:46px}
+.hd p{color:var(--ink2);max-width:470px;margin:0;font-size:17px}
+@media(max-width:860px){.hd{grid-template-columns:minmax(0,1fr)}}
+h2{font:400 clamp(44px,6vw,92px)/.95 var(--serif);letter-spacing:-.02em;margin:0;text-wrap:balance}
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+.panel{background:var(--p2);border:1px solid var(--line)}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.ph i{display:flex;gap:4px}
+.ph i b{width:8px;height:8px;border:1px solid var(--ink2)}
+/* vault section */
+.vault{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,.9fr);gap:14px}
+@media(max-width:1080px){.vault{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.vault .term{grid-column:1/-1}}
+@media(max-width:640px){.vault{grid-template-columns:minmax(0,1fr)}}
+.term{font:400 13px/1.7 var(--mono);color:#cfdadc;box-shadow:5px 5px 0 rgba(159,220,240,.45)}
+.term .cmd{padding:12px 16px;border-bottom:1px dashed var(--line);color:var(--acc)}
+.term .cmd span{color:var(--ink)}
+.term pre{margin:0;padding:16px;overflow-x:auto;min-height:250px;font:inherit}
+.term .ft{display:flex;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.term .ft b{color:var(--g);font-weight:500}
+.cbtn{font:500 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;border:1px solid rgba(159,220,240,.5);color:var(--acc);padding:4px 9px;min-height:28px}
+.k1{color:#6f8790}.k2{color:var(--cream)}.k3{color:var(--acc)}
+.tree{width:100%;aspect-ratio:1.1;display:block}
+.pb{padding:14px 16px}
+.tl2{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding:12px 16px}
+.tl2 b{font:400 30px/1 var(--serif);color:var(--acc)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.kv:last-of-type{border:0}
+.kv span:first-child{color:var(--ink2)}
+.kv span:last-child{font-family:var(--mono);font-size:13px}
+.pb .btn{width:100%;margin-top:12px}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px}
+.strip div{padding:18px;border:1px solid var(--line);background:var(--p2);display:flex;flex-direction:column;gap:12px}
+.strip svg{color:var(--acc)}
+.strip span{font-size:15px}
+@media(max-width:860px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* theater */
+.theater{position:relative;height:420vh}
+.stick{position:sticky;top:64px;height:calc(100svh - 64px);display:grid;grid-template-columns:minmax(0,540px) minmax(0,1fr);overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 68% 55%,#0e2531,#060c11 62%)}
+.stick::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(159,220,240,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(159,220,240,.05) 1px,transparent 1px);background-size:64px 64px;pointer-events:none}
+.tl{position:relative;z-index:1;padding:clamp(24px,3.5vw,52px) var(--pad);display:flex;flex-direction:column;gap:18px;border-right:1px solid var(--line)}
+.tl h3{font:400 clamp(40px,4.4vw,68px)/.95 var(--serif);letter-spacing:-.02em;margin:0;min-height:1.95em;text-wrap:balance}
+.tl p{color:var(--ink2);margin:0;min-height:4.8em;font-size:16px}
+.chap{display:flex;flex-direction:column;gap:8px}
+.chap button{text-align:left;border:1px solid var(--line);background:rgba(11,22,29,.75);padding:13px 16px;display:grid;grid-template-columns:auto minmax(0,1fr) 46px;gap:14px;align-items:center;transition:border-color .3s,background .3s,box-shadow .3s}
+.chap button .n{font:500 11px var(--mono);letter-spacing:.1em;color:var(--ink2)}
+.chap button b{font-weight:500;color:#8ea1a7;font-size:15px}
+.chap button .bar{height:2px;background:var(--line);overflow:hidden}
+.chap button .bar i{display:block;height:100%;width:0;background:var(--acc)}
+.chap button.on{border-color:var(--acc);background:rgba(159,220,240,.06);box-shadow:3px 3px 0 rgba(159,220,240,.35)}
+.chap button.on b{color:var(--ink)}
+.chap button.on .n{color:var(--acc)}
+.cv{position:relative}
+.cv canvas{position:absolute;inset:0;width:100%;height:100%}
+.tag{position:absolute}
+@media(max-width:960px){.stick{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.cv{grid-row:1}.tl{grid-row:2;border:0;border-top:1px solid var(--line);background:var(--paper);padding:16px var(--pad);gap:10px}.tl p{min-height:0;font-size:14px}.tl h3{min-height:0;font-size:34px}.chap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.chap button{grid-template-columns:minmax(0,1fr);padding:9px;text-align:center}.chap button b,.chap button .bar,.tl .lbl.top,.tl .hctas{display:none}}
+/* lanes */
+.lanes{position:relative;height:min(92vh,860px);overflow:hidden;isolation:isolate;display:grid;place-items:start center;padding-top:clamp(60px,12vh,130px);text-align:center;background:linear-gradient(#060c11,#081620 60%,#060c11)}
+.lanes canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.lanes p{font:400 clamp(30px,3.6vw,54px)/1.1 var(--serif);margin:14px 0 0;padding:0 var(--pad)}
+/* how */
+.bp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px}
+@media(max-width:900px){.bp{grid-template-columns:minmax(0,1fr)}}
+.stages{display:flex;flex-direction:column;gap:10px}
+.stg{text-align:left;border:1px solid var(--line);background:var(--p2);padding:20px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;transition:border-color .25s,box-shadow .25s,transform .25s var(--ease)}
+.stg .n{grid-row:span 2;font:400 34px/1 var(--serif);color:var(--ink2);min-width:28px}
+.stg b{font:400 26px/1.05 var(--serif)}
+.stg span{color:var(--ink2);font-size:14.5px}
+.stg:hover{border-color:#2a4a58}
+.stg.on{border-color:var(--acc);box-shadow:4px 4px 0 rgba(159,220,240,.45);transform:translate(-2px,-2px)}
+.stg.on .n{color:var(--acc)}
+.flow{padding:18px;display:flex;flex-direction:column;font-size:14px}
+.node{border:1px solid var(--line);padding:14px 16px;opacity:.4;transition:opacity .3s,border-color .3s}
+.node.on{opacity:1}
+.node.cur{border-color:var(--acc)}
+.node .lbl{display:flex;justify-content:space-between;gap:10px}
+.node b{display:block;font:400 22px/1.1 var(--serif);margin:6px 0}
+.node code{color:var(--acc);font:400 12.5px var(--mono);overflow-wrap:anywhere}
+.node div{color:var(--ink2);margin-top:6px;font-size:13.5px}
+.arrow{height:22px;margin-left:24px;border-left:1px dashed #2a4a58}
+/* demo */
+.demo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(28px,6vw,90px);align-items:center}
+@media(max-width:900px){.demo{grid-template-columns:minmax(0,1fr)}}
+.phone{width:min(390px,100%);height:780px;border:1px solid var(--acc);overflow:hidden;background:var(--paper);box-shadow:8px 8px 0 rgba(159,220,240,.45);justify-self:center;border-radius:40px;padding:8px;background:#0b161d}
+.phone iframe{width:100%;height:100%;border:0;display:block;border-radius:32px}
+.list{display:flex;flex-direction:column;margin:28px 0}
+.list div{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}
+.list div:first-child{border-top:1px solid var(--line)}
+.list .n{font:400 26px/1 var(--serif);color:var(--acc)}
+.list b{display:block;font-weight:500}
+.list span{color:var(--ink2);font-size:15px}
+/* compare */
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15.5px}
+th,td{text-align:left;padding:18px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2)}
+th.y{color:var(--acc)}
+td:first-child{font:400 22px/1.15 var(--serif);width:30%}
+td.y{background:rgba(159,220,240,.05);border-left:1px solid rgba(159,220,240,.25)}
+.no{color:var(--bad);font-family:var(--mono);margin-right:8px}
+.ok{color:var(--g);font-family:var(--mono);margin-right:8px}
+@media(max-width:600px){table{font-size:14px}th,td{padding:12px 6px}td:first-child{font-size:18px;width:auto}}
+/* road + faq */
+.road{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:clamp(60px,8vw,110px)}
+@media(max-width:1000px){.road{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.road{grid-template-columns:minmax(0,1fr)}}
+.rm{border:1px solid var(--line);background:var(--p2);padding:20px;display:flex;flex-direction:column;gap:10px}
+.rm .lbl{display:flex;justify-content:space-between}
+.rm .lbl span:last-child{padding:1px 7px;border:1px solid var(--ink2)}
+.rm.now{border-color:var(--acc);box-shadow:4px 4px 0 rgba(159,220,240,.4)}
+.rm.now .lbl span:last-child{background:var(--acc);color:var(--night);border-color:var(--acc)}
+.rm b{font:400 28px/1.05 var(--serif)}
+.rm p{margin:0;color:var(--ink2);font-size:14.5px}
+.faq{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px}
+@media(max-width:900px){.faq{grid-template-columns:minmax(0,1fr)}}
+details{border-top:1px solid var(--line)}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:20px;padding:20px 0;font:400 24px/1.2 var(--serif)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:400 18px var(--mono);color:var(--acc)}
+details[open] summary::after{content:"−"}
+details p{margin:0 0 20px;color:var(--ink2);max-width:640px}
+/* cta */
+.cta{position:relative;border:1px solid var(--line);background:radial-gradient(ellipse at 85% 0%,rgba(159,220,240,.16),transparent 55%),var(--p2);padding:clamp(32px,6vw,80px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:30px;align-items:end}
+.cta h2{font-size:clamp(48px,7vw,110px)}
+.cta p{color:var(--ink2);margin:16px 0 0;font-size:17px}
+@media(max-width:800px){.cta{grid-template-columns:minmax(0,1fr)}}
+footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:28px 0 40px}
+footer div{display:flex;gap:20px;flex-wrap:wrap}
+footer a:hover{color:var(--ink)}
+
+/* Perrix layer: grain, crosshair, paper band */
+.grain{position:fixed;inset:-50%;z-index:50;pointer-events:none;opacity:.08;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1.2s steps(6) infinite}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
+@media(hover:hover) and (pointer:fine){body,a,button,summary{cursor:none}}
+.cursor{opacity:0;position:fixed;left:0;top:0;width:24px;height:24px;margin:-12px 0 0 -12px;z-index:100;pointer-events:none;mix-blend-mode:difference;transition:width .2s,height .2s,margin .2s}
+.cursor span{position:absolute;background:#fff}
+.cursor span:nth-child(1){left:0;top:50%;width:7px;height:1px}.cursor span:nth-child(2){right:0;top:50%;width:7px;height:1px}.cursor span:nth-child(3){top:0;left:50%;width:1px;height:7px}.cursor span:nth-child(4){bottom:0;left:50%;width:1px;height:7px}
+.cursor i{position:absolute;left:50%;top:50%;width:2px;height:2px;margin:-1px 0 0 -1px;background:#fff}
+.cursor.hot{width:36px;height:36px;margin:-18px 0 0 -18px}
+.cursor.hot i{width:10px;height:10px;margin:-5px 0 0 -5px;background:transparent;border:1px solid #fff}
+@media(hover:none),(pointer:coarse){.cursor{display:none}}
+.wide{font-family:Archivo,"Helvetica Neue",Arial,sans-serif;font-weight:800;font-stretch:125%;text-transform:uppercase;letter-spacing:-.015em}
+.px{background:#d7d7d5;color:#0a0a0a;padding:clamp(60px,9vw,120px) 0 0;position:relative;overflow:hidden}
+.px .lbl{color:#4a4a48}
+.px h2.wide{font-size:clamp(52px,10.5vw,168px);line-height:.86;margin:18px 0 26px}
+.px .intro{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:30px;align-items:end;margin-bottom:46px}
+.px .intro p{font-size:17px;color:#2c2c2a;max-width:460px}
+@media(max-width:860px){.px .intro{grid-template-columns:minmax(0,1fr)}}
+.pxg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #0a0a0a;border-left:1px solid #0a0a0a}
+.px h2.wide em{font-style:normal;color:#0a0a0a}
+.pxg div{border-right:1px solid #0a0a0a;border-bottom:1px solid #0a0a0a;padding:22px;display:flex;flex-direction:column;gap:10px;min-height:170px;transition:background .15s,color .15s}
+.pxg div:hover{background:#0a0a0a;color:#f2f2f0}
+.pxg div:hover .lbl{color:#8a8a88}
+.pxg b{font-family:Archivo,sans-serif;font-weight:800;font-stretch:125%;font-size:clamp(34px,4vw,56px);line-height:.9;letter-spacing:-.02em;margin-top:auto}
+.pxg span:last-child{font-size:14.5px;line-height:1.45}
+@media(max-width:860px){.pxg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.pxg{grid-template-columns:minmax(0,1fr)}.pxg div{min-height:0}}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:46px 0 0;border-top:1px solid rgba(10,10,10,.25)}
+.rules div{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;padding:16px 16px 16px 0;border-bottom:1px solid rgba(10,10,10,.25)}
+.rules em{font:500 11px "JetBrains Mono",var(--mono);font-style:normal;color:#4a4a48;padding-top:3px}
+.rules b{display:block;font-family:Archivo,sans-serif;font-weight:700;font-stretch:115%;text-transform:uppercase;font-size:14px}
+.rules span span{font-size:14px;color:#3a3a38}
+@media(max-width:860px){.rules{grid-template-columns:minmax(0,1fr)}}
+.ticker{margin-top:clamp(50px,7vw,90px);background:#0a0a0a;color:#f2f2f0;overflow:hidden;white-space:nowrap;padding:14px 0}
+.ticker div{display:inline-block;animation:tk 38s linear infinite;font-family:Archivo,sans-serif;font-weight:800;font-stretch:125%;font-size:22px;text-transform:uppercase}
+.ticker span{margin:0 22px;color:#8a8a88}
+@keyframes tk{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal,.fade{opacity:1;transform:none}h1 .ln>span{transform:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="cursor" aria-hidden="true"><span></span><span></span><span></span><span></span><i></i></div>
+<header class="nav" id="nav"><div class="in">
+ <a class="brand" href="#top" aria-label="Quantum Wallet"><svg width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M5 1h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM10 1h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM11 3h1v1h-1zM12 3h1v1h-1zM13 3h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM13 6h1v1h-1zM14 6h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM13 7h1v1h-1zM14 7h1v1h-1zM1 8h1v1h-1zM2 8h1v1h-1zM13 8h1v1h-1zM14 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM13 9h1v1h-1zM14 9h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1zM13 10h1v1h-1zM14 10h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM12 11h1v1h-1zM13 11h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM11 12h1v1h-1zM12 12h1v1h-1zM13 12h1v1h-1zM3 13h1v1h-1zM4 13h1v1h-1zM5 13h1v1h-1zM6 13h1v1h-1zM7 13h1v1h-1zM8 13h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM13 13h1v1h-1zM14 13h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM8 14h1v1h-1zM9 14h1v1h-1zM10 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1z" fill="#ede5d4"/><path d="M7 6h1v1h-1zM8 6h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM9 7h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM9 8h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1z" fill="#9fdcf0"/></svg><span>Quantum Wallet</span></a>
+ <nav class="links"><a href="#vault" data-t="nv"></a><a href="#shield" data-t="n2"></a><a href="#spec" data-t="nsp"></a><a href="#how" data-t="n3"></a><a href="#demo" data-t="n1"></a><a href="#faq">FAQ</a></nav>
+ <div class="right"><div class="lang"><button data-l="en">EN</button><button data-l="fr">FR</button></div><a class="btn sm" href="#how" data-t="docs"></a><a class="btn sm sky" href="app.html" data-t="open"></a></div>
+</div></header>
+
+<main>
+<section class="hero" id="top">
+ <canvas id="stage" aria-hidden="true"></canvas>
+ <div class="hero-in">
+  <div class="kicker lbl fade"><span class="dot"></span><span data-t="h1tag"></span><i></i></div>
+  <h1><span class="ln"><span data-t="hl1"></span></span><span class="ln"><span><em data-t="hl2"></em></span></span></h1>
+  <p class="lead fade" data-t="lead"></p>
+  <div class="hctas fade"><a class="btn sky" href="app.html"><span data-t="launch"></span> →</a><a class="btn" href="#how" data-t="howb"></a></div>
+ </div>
+ <span class="cue lbl" data-t="scrollc"></span>
+ <div class="hmeta fade"><span class="chip"><b>WOTS+</b>w=16 · 67 chains</span><span class="chip"><b>ECDSA</b><span data-t="zero"></span></span><span class="chip"><b>CHAIN</b>Elysium 99901</span></div>
+</section>
+
+<section class="sec" id="vault"><div class="wrap">
+ <div class="brk lbl"><span data-t="vh"></span><span data-t="beta"></span></div>
+ <div class="hd"><h2 class="reveal" data-t="vt"></h2><p class="reveal" data-t="vs"></p></div>
+ <div class="vault">
+  <div class="panel term reveal">
+   <div class="ph"><span class="lbl">vault.inspect · elysium</span><button class="cbtn" id="cp" data-t="copy"></button></div>
+   <div class="cmd">$ qw <span>vault inspect</span> --network elysium</div>
+   <pre id="tp"></pre>
+   <div class="ft lbl"><span>Status <b id="ts">…</b></span><span>keccak256 · w=16 · 67</span></div>
+  </div>
+  <div class="panel reveal" style="transition-delay:.1s"><div class="ph"><span class="lbl" data-t="tree"></span><i><b></b><b></b><b></b></i></div><div class="pb" style="padding-bottom:4px"><canvas class="tree" id="tc" aria-label="Live Merkle key tree"></canvas></div><div class="tl2"><span class="lbl" data-t="leaf"></span><b id="lf">#13</b></div></div>
+  <div class="panel reveal" style="transition-delay:.2s"><div class="ph"><span class="lbl" data-t="spec"></span><i><b></b><b></b><b></b></i></div><div class="pb">
+   <div class="kv"><span>Chain ID</span><span>99901</span></div>
+   <div class="kv"><span data-t="k1"></span><span id="blk">…</span></div>
+   <div class="kv"><span data-t="k2"></span><span>w=16 · 67</span></div>
+   <div class="kv"><span data-t="k3"></span><span>1 024</span></div>
+   <div class="kv"><span data-t="k4"></span><span data-t="k4v"></span></div>
+   <a class="btn sky" href="app.html"><span data-t="open"></span> ↗</a></div></div>
+ </div>
+ <div class="strip">
+  <div class="reveal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3.5"/></svg><span data-t="s1"></span></div>
+  <div class="reveal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="4" r="2"/><circle cx="6" cy="13" r="2"/><circle cx="18" cy="13" r="2"/><circle cx="3" cy="21" r="1.5"/><circle cx="9" cy="21" r="1.5"/><circle cx="15" cy="21" r="1.5"/><circle cx="21" cy="21" r="1.5"/><path d="M11 6l-4 5M13 6l4 5"/></svg><span data-t="s2"></span></div>
+  <div class="reveal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><span data-t="s3"></span></div>
+  <div class="reveal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg><span data-t="s4"></span></div>
+ </div>
+</div></section>
+
+<section class="theater" id="shield">
+ <div class="stick">
+  <div class="tl">
+   <span class="lbl top" data-t="th"></span>
+   <h3 id="ch2"></h3><p id="chp"></p>
+   <div class="chap" id="chap"></div>
+   <div class="hctas" style="margin-top:4px"><a class="btn" href="app.html"><span data-t="try"></span> →</a></div>
+  </div>
+  <div class="cv"><canvas id="pc"></canvas><span class="chip tag" style="left:20px;top:20px"><b>LIVE</b><span id="ptag"></span></span><span class="chip tag" style="right:20px;bottom:20px" data-t="scroll"></span></div>
+ </div>
+</section>
+
+<section class="lanes" aria-label="Elysium speed">
+ <canvas id="lanes" aria-hidden="true"></canvas>
+ <div class="reveal"><span class="lbl" data-t="lnl"></span><p data-t="lnp"></p></div>
+</section>
+
+
+<section class="px" id="spec" aria-label="Security spec">
+ <div class="wrap">
+  <div class="brk lbl"><span data-t="pxh"></span><span data-t="pxr"></span></div>
+  <div class="intro"><h2 class="wide" data-t="pxt"></h2><p data-t="pxs"></p></div>
+  <div class="pxg" id="pxg"></div>
+  <div class="rules" id="rules"></div>
+ </div>
+ <div class="ticker" aria-hidden="true"><div>WOTS+ W=16<span>/</span>KECCAK256<span>/</span>MERKLE H=10<span>/</span>2 468 BYTES<span>/</span>AES-256-GCM<span>/</span>PBKDF2 600K<span>/</span>288-BIT PHRASE<span>/</span>ELYSIUM 99901<span>/</span>ZERO ECDSA ON THE VAULT<span>/</span>WOTS+ W=16<span>/</span>KECCAK256<span>/</span>MERKLE H=10<span>/</span>2 468 BYTES<span>/</span>AES-256-GCM<span>/</span>PBKDF2 600K<span>/</span>288-BIT PHRASE<span>/</span>ELYSIUM 99901<span>/</span>ZERO ECDSA ON THE VAULT<span>/</span></div></div>
+</section>
+
+<section class="sec" id="how"><div class="wrap">
+ <div class="brk lbl"><span data-t="bph"></span><span data-t="bpr"></span></div>
+ <div class="hd"><h2 class="reveal" data-t="bpt"></h2><p class="reveal" data-t="bps"></p></div>
+ <div class="bp"><div class="stages" id="stg"></div><div class="panel flow" id="flw"></div></div>
+</div></section>
+
+<section class="sec" id="demo" style="padding-top:0"><div class="wrap">
+ <div class="brk lbl"><span data-t="dmh"></span><span data-t="beta"></span></div>
+ <div class="demo">
+  <div class="reveal"><h2 data-t="dmt"></h2><p style="color:var(--ink2);font-size:17px;max-width:520px;margin:22px 0 0" data-t="dms"></p>
+   <div class="list" id="dl2"></div>
+   <a class="btn sky" href="app.html"><span data-t="full"></span> ↗</a></div>
+  <div class="phone reveal"><iframe src="app.html" title="Quantum Wallet demo" loading="lazy"></iframe></div>
+ </div>
+</div></section>
+
+<section class="sec" id="compare" style="padding-top:0"><div class="wrap">
+ <div class="brk lbl"><span data-t="cph"></span><span data-t="cpr"></span></div>
+ <div class="hd"><h2 class="reveal" data-t="cpt"></h2><p class="reveal" data-t="cps"></p></div>
+ <div class="scroll reveal"><table><thead><tr><th></th><th data-t="c0a"></th><th class="y">Quantum Wallet</th></tr></thead><tbody id="ctb"></tbody></table></div>
+</div></section>
+
+<section class="sec" id="faq" style="padding-top:0"><div class="wrap">
+ <div class="brk lbl"><span data-t="rmh"></span><span data-t="rmr"></span></div>
+ <div class="road" id="road"></div>
+ <div class="faq"><div><div class="brk lbl" style="margin-bottom:20px"><span data-t="fqh"></span><span></span></div><h2 class="reveal" data-t="fqt"></h2></div><div id="fq"></div></div>
+</div></section>
+
+<section class="wrap" style="padding-bottom:20px"><div class="cta reveal"><div><h2 data-t="cta"></h2><p data-t="ctas"></p></div><a class="btn sky" href="app.html"><span data-t="launch"></span> →</a></div>
+<footer class="lbl"><span>© 2026 Quantum Wallet · <span data-t="foot"></span></span><div><a href="app.html" data-t="n1"></a><a href="#shield" data-t="n2"></a><a href="#how" data-t="n3"></a><a href="#faq">FAQ</a></div></footer></section>
+</main>
+
+<script>
+{
+const T={
+en:{n1:'Wallet',n2:'Shield',n3:'How it works',n4:'Compare',docs:'Docs',open:'Open wallet',h1tag:'Post-quantum wallet on Elysium',beta:'Demo preview',hl1:'Your keys.',hl2:'Quantum proof.',lead:'Quantum Wallet keeps your HYPE and tokens in an on-chain vault on Elysium that only opens with hash-based WOTS+ signatures. No elliptic curve guards your funds, so there is nothing for Shor\'s algorithm to break.',zero:'0 on the vault',launch:'Launch wallet',howb:'How it works',copy:'Copy',s1:'On-chain vault custody',s2:'1,024 one-time keys',s3:'Auto key rotation',s4:'Isolated gas key',spec:'Vault spec',k1:'Block (demo)',k2:'WOTS+ spec',k3:'Keys per tree',k4:'Contracts',k4v:'Testnet soon',th:'The shield, layer by layer',try:'Try the demo',scroll:'Scroll to transform',
+ch:[['Vault · cube lattice','On-chain vault','Your funds never sit on a normal address.','A smart-contract vault on Elysium holds your HYPE and ERC-20s. It has no ECDSA owner: only a Merkle root of post-quantum keys.'],['Keyset · 1,024 leaves','1,024 one-time keys','Every key signs exactly once.','Your browser generates 1,024 WOTS+ keys and commits only their 32-byte Merkle root. Each signature burns a leaf; the vault refuses any reuse.'],['WOTS+ · 67-chain helix','67 hash chains','Pure keccak256. No curve.','A signature is 67 Winternitz chains (64 message digits + 3 checksum, w=16). Forging one means breaking keccak256, which quantum computers can\'t do efficiently.'],['Gas key · isolated orbit','Isolated gas key','Even if it breaks, the vault holds.','A small ECDSA key only pays HYPE gas. It has zero rights on the vault, so a quantum attacker could take a few cents of gas, never your balance.']],
+bph:'How it works',bpt:'Three steps from tap to settlement.',bps:'Click a step to follow a transfer from your browser to the Elysium vault.',
+st:[['Keyset commitment','Your device builds the tree and registers only its root.','Local keygen · 32-byte root','Browser keyset','1,024 WOTS+ leaves → keccak256 Merkle tree (height 10)','[device] secret chain seeds never leave your browser, encrypted with your password'],['Hash-signed intent','You sign the transfer with the next unused leaf.','67 chains · w=16','WOTS+ signature','bytes32[67] signature + 10-node Merkle path','[relay] the isolated gas key submits the tx and pays HYPE fees'],['Verify, settle, burn','The vault checks the proof, moves funds, burns the leaf.','On-chain · Elysium','Vault.execute()','verifyWOTS() → verifyMerkle() → flip leaf bitmap','[vault] funds move only if the hash proof is valid; leaf n+1 becomes active']],
+dmh:'Live preview',dmt:'The full wallet, right on this page.',dms:'Create a vault, send, swap and watch the key tree burn leaf by leaf. Demo balances, nothing on-chain yet.',
+dl:[['Create or import a vault','24-word phrase, password-encrypted keys in your browser.'],['Send, receive, swap','HYPE, USDC and kHYPE on Elysium, with QR receive.'],['Watch every signature','67-chain animation and automatic rotation to the next key.'],['Shield dashboard','See all 1,024 keys: used, next, available.']],full:'Open full screen',
+cph:'Compare',cpt:'Same chain. Different lock.',cps:'What changes once a large quantum computer exists.',c0a:'Standard EVM wallet',
+cp:[['What protects funds','secp256k1 ECDSA key','keccak256 WOTS+ Merkle proofs'],['Public key exposure','Revealed by your first transaction','Each one-time key is used once and burned'],['Shor\'s algorithm','Can recover the private key','Has no curve to attack'],['If the gas key is broken','Attacker drains everything','Attacker gets a few cents of HYPE'],['Signature size','65 bytes','~2.5 KB (cheap on Elysium)']],
+rmh:'Roadmap',rm:[['R-01','Now','Demo preview','Full wallet UI with simulated balances, to gather feedback.'],['R-02','Next','Vault contracts on testnet','WOTS+ verifier, Merkle vault and gas relay on Elysium testnet.'],['R-03','Next','Security audit','Independent review of the vault and verifier before real funds.'],['R-04','Later','Mainnet','Small limits first, then open to everyone.']],
+fqt:'Questions',fq:[['Is it live with real funds?','Not yet. This is a demo preview with simulated balances. The vault contracts will go to Elysium testnet first, then mainnet after an audit.'],['Can quantum computers steal from it?','The vault only accepts hash-based signatures, which are considered resistant to known quantum attacks. No system is 100% risk-free: the main risk becomes the contract code, which is why it will be audited before handling real funds.'],['Why do I still have a normal gas key?','Elysium transactions must be paid for in HYPE by a regular account. That key only pays fees and has no permission on the vault.'],['What happens when I run out of keys?','Before the tree runs low, the wallet generates a new one and registers its root in the vault, signed with one of your remaining keys.'],['Which assets are supported?','HYPE and ERC-20 tokens on Elysium, starting with USDC and kHYPE.']],
+cta:'Lock it with hashes.',ctas:'Try the demo now. Mainnet after audit.',foot:'Demo preview, not financial advice'},
+fr:{n1:'Wallet',n2:'Bouclier',n3:'Fonctionnement',n4:'Comparer',docs:'Docs',open:'Ouvrir le wallet',h1tag:'Wallet post-quantique sur Elysium',beta:'Aperçu démo',hl1:'Tes clés.',hl2:'Anti-quantique.',lead:'Quantum Wallet garde tes HYPE et tes tokens dans un coffre on-chain sur Elysium qui ne s\'ouvre qu\'avec des signatures WOTS+ à base de hash. Aucune courbe elliptique ne protège tes fonds : l\'algorithme de Shor n\'a rien à casser.',zero:'0 sur le coffre',launch:'Lancer le wallet',howb:'Comment ça marche',copy:'Copier',s1:'Garde en coffre on-chain',s2:'1 024 clés à usage unique',s3:'Rotation auto des clés',s4:'Clé gas isolée',spec:'Fiche du coffre',k1:'Bloc (démo)',k2:'Spéc. WOTS+',k3:'Clés par arbre',k4:'Contrats',k4v:'Testnet bientôt',th:'Le bouclier, couche par couche',try:'Essayer la démo',scroll:'Défile pour transformer',
+ch:[['Vault · cube lattice','Coffre on-chain','Tes fonds ne sont jamais sur une adresse classique.','Un contrat-coffre sur Elysium détient tes HYPE et tes ERC-20. Il n\'a aucun propriétaire ECDSA : seulement la racine Merkle de tes clés post-quantiques.'],['Keyset · 1,024 leaves','1 024 clés à usage unique','Chaque clé ne signe qu\'une fois.','Ton navigateur génère 1 024 clés WOTS+ et n\'enregistre que leur racine Merkle de 32 octets. Chaque signature brûle une feuille ; le coffre refuse toute réutilisation.'],['WOTS+ · 67-chain helix','67 chaînes de hash','Que du keccak256. Aucune courbe.','Une signature, c\'est 67 chaînes de Winternitz (64 chiffres du message + 3 de contrôle, w=16). La falsifier revient à casser keccak256, ce que les ordinateurs quantiques ne savent pas faire efficacement.'],['Gas key · isolated orbit','Clé gas isolée','Même cassée, le coffre tient.','Une petite clé ECDSA paie seulement le gas en HYPE. Elle n\'a aucun droit sur le coffre : un attaquant quantique ne prendrait que quelques centimes de gas, jamais ton solde.']],
+bph:'Fonctionnement',bpt:'Trois étapes du clic au règlement.',bps:'Clique sur une étape pour suivre un envoi, de ton navigateur jusqu\'au coffre sur Elysium.',
+st:[['Engagement des clés','Ton appareil construit l\'arbre et n\'enregistre que sa racine.','Génération locale · racine 32 o','Jeu de clés navigateur','1 024 feuilles WOTS+ → arbre Merkle keccak256 (hauteur 10)','[appareil] les graines secrètes ne quittent jamais ton navigateur, chiffrées par ton mot de passe'],['Intention signée par hash','Tu signes l\'envoi avec la prochaine feuille libre.','67 chaînes · w=16','Signature WOTS+','bytes32[67] de signature + chemin Merkle de 10 nœuds','[relais] la clé gas isolée envoie la tx et paie les frais en HYPE'],['Vérifier, régler, brûler','Le coffre vérifie la preuve, déplace les fonds, brûle la feuille.','On-chain · Elysium','Vault.execute()','verifyWOTS() → verifyMerkle() → bitmap de feuilles','[coffre] les fonds ne bougent que si la preuve est valide ; la feuille n+1 devient active']],
+dmh:'Aperçu en direct',dmt:'Le wallet complet, directement sur la page.',dms:'Crée un coffre, envoie, échange et regarde l\'arbre de clés se consumer feuille par feuille. Soldes de démo, rien on-chain pour l\'instant.',
+dl:[['Créer ou importer un coffre','Phrase de 24 mots, clés chiffrées dans ton navigateur.'],['Envoyer, recevoir, échanger','HYPE, USDC et kHYPE sur Elysium, réception par QR code.'],['Chaque signature visible','Animation des 67 chaînes et passage automatique à la clé suivante.'],['Tableau du bouclier','Les 1 024 clés : utilisées, prochaine, disponibles.']],full:'Ouvrir en plein écran',
+cph:'Comparer',cpt:'Même chaîne. Autre serrure.',cps:'Ce qui change le jour où un gros ordinateur quantique existe.',c0a:'Wallet EVM classique',
+cp:[['Ce qui protège les fonds','Clé ECDSA secp256k1','Preuves Merkle WOTS+ keccak256'],['Exposition de la clé publique','Révélée dès ta première transaction','Chaque clé sert une fois puis est brûlée'],['Algorithme de Shor','Peut retrouver la clé privée','N\'a aucune courbe à attaquer'],['Si la clé gas est cassée','L\'attaquant vide tout','L\'attaquant prend quelques centimes de HYPE'],['Taille de signature','65 octets','~2,5 Ko (peu cher sur Elysium)']],
+rmh:'Feuille de route',rm:[['R-01','Maintenant','Aperçu démo','Interface complète avec soldes simulés, pour recueillir des avis.'],['R-02','Ensuite','Contrats sur testnet','Vérificateur WOTS+, coffre Merkle et relais gas sur le testnet Elysium.'],['R-03','Ensuite','Audit de sécurité','Revue indépendante du coffre et du vérificateur avant les vrais fonds.'],['R-04','Plus tard','Mainnet','Petites limites d\'abord, puis ouverture à tous.']],
+fqt:'Questions',fq:[['Il fonctionne avec de vrais fonds ?','Pas encore. C\'est un aperçu démo avec des soldes simulés. Les contrats iront d\'abord sur le testnet Elysium, puis sur le mainnet après un audit.'],['Un ordinateur quantique peut-il le vider ?','Le coffre n\'accepte que des signatures à base de hash, considérées comme résistantes aux attaques quantiques connues. Aucun système n\'est sans risque à 100 % : le risque principal devient le code du contrat, d\'où l\'audit avant les vrais fonds.'],['Pourquoi j\'ai quand même une clé gas classique ?','Sur Elysium, une transaction doit être payée en HYPE par un compte normal. Cette clé ne fait que payer les frais et n\'a aucun droit sur le coffre.'],['Que se passe-t-il quand je n\'ai plus de clés ?','Avant que l\'arbre s\'épuise, le wallet en génère un nouveau et enregistre sa racine dans le coffre, signée avec une de tes dernières clés.'],['Quels actifs sont pris en charge ?','Le HYPE et les tokens ERC-20 sur Elysium, en commençant par USDC et kHYPE.']],
+cta:'Verrouillé par hash.',ctas:'Essaie la démo maintenant. Mainnet après audit.',foot:'Aperçu démo, pas un conseil financier'}};
+Object.assign(T.en,{nv:'Vault',n1:'Demo',n2:'Shield',n3:'How it works',docs:'Docs',open:'Launch app',h1tag:'Post-quantum wallet · Elysium',hl1:'Your keys,',hl2:'quantum-proof.',launch:'Open the wallet',howb:'How it works',scrollc:'Scroll',zero:'0 on the vault',beta:'Demo preview',
+vh:'01 / The vault',vt:'Open the vault.|Nothing hidden.',vs:'No owner key, no backdoor. Only a Merkle root of one-time keys, and the rules written in the contract.',tree:'Key tree · live',leaf:'Active leaf',spec:'Vault spec',
+th:'02 / The shield, layer by layer',lnl:'Elysium · 100 ms blocks',lnp:'Every streak is a block landing.|Your vault answers in the next one.',
+bph:'03 / How it works',bpr:'Three moves',bpt:'From tap|to settlement.',dmh:'04 / Live demo',dmt:'The full wallet,|right here.',cph:'05 / Compare',cpr:'Custody model',cpt:'Same chain.|Different lock.',rmh:'06 / Roadmap',rmr:'What comes next',fqh:'07 / FAQ',fqt:'Straight|answers.',cta:'Lock it|with hashes.'});
+Object.assign(T.fr,{nv:'Coffre',n1:'Démo',n2:'Bouclier',n3:'Fonctionnement',docs:'Docs',open:'Lancer l\'app',h1tag:'Wallet post-quantique · Elysium',hl1:'Tes clés,',hl2:'anti-quantiques.',launch:'Ouvrir le wallet',howb:'Comment ça marche',scrollc:'Défiler',zero:'0 sur le coffre',beta:'Aperçu démo',
+vh:'01 / Le coffre',vt:'Ouvre le coffre.|Rien de caché.',vs:'Aucune clé propriétaire, aucune porte dérobée. Seulement la racine Merkle de clés à usage unique, et les règles écrites dans le contrat.',tree:'Arbre de clés · live',leaf:'Feuille active',spec:'Fiche du coffre',
+th:'02 / Le bouclier, couche par couche',lnl:'Elysium · blocs de 100 ms',lnp:'Chaque traînée est un bloc qui tombe.|Ton coffre répond au suivant.',
+bph:'03 / Fonctionnement',bpr:'Trois étapes',bpt:'Du clic|au règlement.',dmh:'04 / Démo en direct',dmt:'Le wallet complet,|juste ici.',cph:'05 / Comparer',cpr:'Modèle de garde',cpt:'Même chaîne.|Autre serrure.',rmh:'06 / Feuille de route',rmr:'La suite',fqh:'07 / FAQ',fqt:'Réponses|directes.',cta:'Verrouillé|par hash.'});
+
+T.en.nsp='Spec';T.fr.nsp='Sécurité';
+Object.assign(T.en,{pxh:'Security spec',pxr:'Real numbers',pxt:'Nothing to break.',pxs:'Every figure here is computed by the wallet itself, in your browser, on every signature. No curve, no shortcut, no trust in us.',
+px:[['Signature','2,468 B','67 hash chains + a 10-node Merkle path, verified against the vault root before anything leaves.'],['Per key','1,073','keccak256 calls to derive one one-time key. One tree = 1,024 keys, ~1.1 M hashes, built locally.'],['Recovery phrase','288 bit','24 words × 12 bits. Restoring regenerates the exact same tree, root and vault address.'],['Device lock','600k','PBKDF2-SHA256 iterations before AES-256-GCM. Symmetric 256-bit stays strong against quantum.'],['Post-quantum','~128 bit','Security of keccak256 against Grover. Shor has no elliptic curve to attack.'],['Keys reused','0','Each leaf signs once, then burns. Before the tree runs out, you sign the next root.']],
+rl:[['Daily cap','Hard limit on what can leave per day.'],['24 h time-lock','Large transfers wait a day and can be cancelled.'],['Whitelist','Send only to addresses you approved.'],['Guardians 2 of 3','Recover access, never move funds.'],['Emergency freeze','One signature stops every outflow.'],['Slow to loosen','Tightening is instant, loosening waits 24 h.']],
+dl:[['Real key generation','1,024 WOTS+ keys computed live in your browser, with the Merkle root you can audit.'],['Real signatures, verified','Each transfer is signed with a one-time key and checked against the vault root.'],['Vault rules that bite','Daily cap, 24 h time-lock with cancel, whitelist, emergency freeze.'],['Encrypted on device','Your 24 words sealed with AES-256-GCM; wrong password, no access.']]});
+Object.assign(T.fr,{pxh:'Fiche de sécurité',pxr:'Vrais chiffres',pxt:'Rien à casser.',pxs:'Chaque chiffre ici est calculé par le wallet lui-même, dans ton navigateur, à chaque signature. Pas de courbe, pas de raccourci, pas besoin de nous faire confiance.',
+px:[['Signature','2 468 o','67 chaînes de hash + un chemin Merkle de 10 nœuds, vérifiés contre la racine du coffre avant toute sortie.'],['Par clé','1 073','appels keccak256 pour dériver une clé à usage unique. Un arbre = 1 024 clés, ~1,1 M de hachages, calculés en local.'],['Phrase','288 bits','24 mots × 12 bits. La restauration régénère exactement le même arbre, la même racine et la même adresse.'],['Verrou local','600k','itérations PBKDF2-SHA256 avant AES-256-GCM. Le symétrique 256 bits reste solide face au quantique.'],['Post-quantique','~128 bits','Sécurité de keccak256 face à Grover. Shor n\'a aucune courbe elliptique à attaquer.'],['Clés réutilisées','0','Chaque feuille signe une fois puis brûle. Avant la fin de l\'arbre, tu signes la racine suivante.']],
+rl:[['Plafond journalier','Limite dure de ce qui peut sortir par jour.'],['Délai de 24 h','Les gros envois attendent un jour et sont annulables.'],['Liste blanche','Envois seulement vers tes adresses approuvées.'],['Gardiens 2 sur 3','Rendre l\'accès, jamais déplacer les fonds.'],['Gel d\'urgence','Une signature bloque toute sortie.'],['Lent à assouplir','Durcir est immédiat, assouplir attend 24 h.']],
+dl:[['Vraie génération de clés','1 024 clés WOTS+ calculées en direct dans ton navigateur, avec une racine Merkle vérifiable.'],['Vraies signatures vérifiées','Chaque envoi est signé avec une clé à usage unique et contrôlé contre la racine du coffre.'],['Des règles qui mordent','Plafond journalier, délai de 24 h annulable, liste blanche, gel d\'urgence.'],['Chiffré sur l\'appareil','Tes 24 mots scellés en AES-256-GCM ; mauvais mot de passe, aucun accès.']]});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rich=v=>{const [a,b]=String(v).split('|');return esc(a)+(b!==undefined?' <em>'+esc(b)+'</em>':'')};
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let L='en';try{L=localStorage.getItem('qw_lang')||((navigator.language||'en').toLowerCase().startsWith('fr')?'fr':'en')}catch(e){}
+let chap=0,stage=0;
+const hex=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('')};
+function apply(){
+ const D=T[L];document.documentElement.lang=L;
+ document.querySelectorAll('[data-t]').forEach(e=>{const v=D[e.dataset.t];if(typeof v==='string'){if(v.includes('|'))e.innerHTML=rich(v);else e.textContent=v}});
+ document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===L));
+ document.getElementById('chap').innerHTML=D.ch.map((c,i)=>`<button data-c="${i}" class="${i===chap?'on':''}"><span class="n">0${i+1}</span><b>${esc(c[1])}</b><span class="bar"><i></i></span></button>`).join('');
+ setChap(chap,true);
+ document.getElementById('stg').innerHTML=D.st.map((s,i)=>`<button class="stg ${i===stage?'on':''}" data-s="${i}"><span class="n">0${i+1}</span><b>${esc(s[0])}</b><span>${esc(s[1])}</span></button>`).join('');
+ document.getElementById('flw').innerHTML=`<div class="ph" style="margin:-18px -18px 18px"><span class="lbl">vault.execute · trace</span><i><b></b><b></b><b></b></i></div>`+D.st.map((s,i)=>`${i?'<div class="arrow"></div>':''}<div class="node ${i<=stage?'on':''} ${i===stage?'cur':''}"><span class="lbl"><span>0${i+1} · ${esc(s[2])}</span><span style="color:var(--g)">${i<stage?'✓':''}</span></span><b>${esc(s[3])}</b><code>${esc(s[4])}</code><div>${esc(s[5])}</div></div>`).join('');
+ document.getElementById('dl2').innerHTML=D.dl.map((d,i)=>`<div><span class="n">0${i+1}</span><span><b>${esc(d[0])}</b><span>${esc(d[1])}</span></span></div>`).join('');
+ document.getElementById('ctb').innerHTML=D.cp.map(r=>`<tr><td>${esc(r[0])}</td><td><span class="no">✕</span>${esc(r[1])}</td><td class="y"><span class="ok">✓</span>${esc(r[2])}</td></tr>`).join('');
+ document.getElementById('road').innerHTML=D.rm.map((r,i)=>`<div class="rm reveal in ${i===0?'now':''}"><span class="lbl"><span>${r[0]}</span><span>${esc(r[1])}</span></span><b>${esc(r[2])}</b><p>${esc(r[3])}</p></div>`).join('');
+ document.getElementById('fq').innerHTML=D.fq.map((f,i)=>`<details ${i===0?'open':''}><summary>${esc(f[0])}</summary><p>${esc(f[1])}</p></details>`).join('');
+ document.getElementById('pxg').innerHTML=D.px.map(x=>`<div><span class="lbl">${esc(x[0])}</span><b>${esc(x[1])}</b><span>${esc(x[2])}</span></div>`).join('');
+ document.getElementById('rules').innerHTML=D.rl.map((x,i)=>`<div><em>0${i+1}</em><span><b>${esc(x[0])}</b><span>${esc(x[1])}</span></span></div>`).join('');
+}
+function setChap(i,force){if(i===chap&&!force)return;chap=i;const c=T[L].ch[i];
+ document.getElementById('ch2').textContent=c[2];document.getElementById('chp').textContent=c[3];document.getElementById('ptag').textContent=c[0];
+ document.querySelectorAll('#chap button').forEach((b,k)=>b.classList.toggle('on',k===i))}
+document.addEventListener('click',e=>{
+ const l=e.target.closest('[data-l]');if(l){L=l.dataset.l;try{localStorage.setItem('qw_lang',L)}catch(x){}apply();typeTerm();return}
+ const c=e.target.closest('[data-c]');if(c){const th=document.getElementById('shield');const h=th.offsetHeight-innerHeight;scrollTo({top:th.offsetTop+h*(+c.dataset.c+.5)/4,behavior:RM?'auto':'smooth'});return}
+ const s=e.target.closest('[data-s]');if(s){stage=+s.dataset.s;apply();return}
+});
+let tt;const term=()=>{const r='0x'+hex(32),seed='0x'+hex(32);return [['{',''],['  "network": ','"elysium"'],['  "chainId": ','99901'],['  "custody": ','"vault"'],['  "ecdsaOwner": ','null'],['  "merkleRoot": ',`"${r.slice(0,18)}…"`],['  "pubSeed": ',`"${seed.slice(0,18)}…"`],['  "wotsSpec": {',''],['    "hash": ','"keccak256"'],['    "w": ','16'],['    "chains": ','67'],['  },',''],['  "keysLeft": ','1024'],['}','']]};
+let typed=false;
+function typeTerm(){clearTimeout(tt);const pre=document.getElementById('tp'),ts=document.getElementById('ts');const lines=term();const full=lines.map(l=>l[0]+l[1]).join('\n');
+ const paint=n=>{let out='',k=0;for(const [a,b] of lines){const s=a+b;if(k>=n)break;const take=Math.min(s.length,n-k);const ka=Math.min(a.length,take);out+=`<span class="k1">${esc(a.slice(0,ka))}</span><span class="${/^"/.test(b)?'k3':'k2'}">${esc(b.slice(0,Math.max(0,take-a.length)))}</span>\n`;k+=s.length+1}pre.innerHTML=out};
+ if(RM){paint(1e5);ts.textContent='200 OK · demo';return}
+ let n=0;ts.textContent='…';const step=()=>{n+=3;paint(n);if(n<full.length)tt=setTimeout(step,14);else ts.textContent='200 OK · demo'};step();
+ document.getElementById('cp').onclick=async()=>{try{await navigator.clipboard.writeText('qw vault inspect --network elysium');document.getElementById('cp').textContent='OK'}catch(e){}};
+}
+let blk=48211873;setInterval(()=>{blk+=1+Math.floor(Math.random()*3);document.getElementById('blk').textContent='#'+blk.toLocaleString('en-US')},RM?4000:300);
+
+const sprite=c=>{const s=document.createElement('canvas');s.width=s.height=48;const x=s.getContext('2d');const g=x.createRadialGradient(24,24,0,24,24,24);g.addColorStop(0,c);g.addColorStop(.18,c);g.addColorStop(.32,c+'88');g.addColorStop(1,c+'00');x.fillStyle=g;x.fillRect(0,0,48,48);return s};
+const SP={g:sprite('#3ef0a1'),i:sprite('#9fdcf0'),w:sprite('#f3e9d6'),d:sprite('#2c5566')};
+
+const tc=document.getElementById('tc'),tx=tc.getContext('2d');let TW=0,TH=0,used=12,pulse=0;
+const roT=new ResizeObserver(()=>{const d=Math.min(2,devicePixelRatio||1);TW=tc.clientWidth;TH=tc.clientHeight;tc.width=TW*d;tc.height=TH*d;tx.setTransform(d,0,0,d,0,0)});roT.observe(tc);
+function tree(t){if(!TW)return;tx.clearRect(0,0,TW,TH);const lv=6,leaves=32,pad=12;const pos=(l,i)=>{const n=2**l;return [pad+(TW-2*pad)*(i+.5)/n,pad+8+(TH-2*pad-16)*l/(lv-1)]};
+ const cur=used%leaves;const ph=(t%2400)/2400;const path=[];let i=cur;for(let l=lv-1;l>=0;l--){path.push([l,i]);i=i>>1}
+ tx.lineWidth=1;for(let l=0;l<lv-1;l++)for(let k=0;k<2**l;k++){const [x1,y1]=pos(l,k);for(const c of [2*k,2*k+1]){const [x2,y2]=pos(l+1,c);const on=path.some(p=>p[0]===l+1&&p[1]===c);tx.strokeStyle=on?'rgba(159,220,240,.7)':'#18303b';tx.beginPath();tx.moveTo(x1,y1);tx.lineTo(x2,y2);tx.stroke()}}
+ for(let l=0;l<lv;l++)for(let k=0;k<2**l;k++){const [x,y]=pos(l,k);let c='#2a4a58',r=l===0?5:l===lv-1?3:3.5;
+  if(l===lv-1){c=k<cur?'#10202a':k===cur?'#3ef0a1':'#f3e9d6'}else if(path.some(p=>p[0]===l&&p[1]===k))c='#9fdcf0';if(l===0)c='#9fdcf0';
+  tx.fillStyle=c;tx.beginPath();tx.arc(x,y,r,0,7);tx.fill()}
+ if(!RM){const seg=ph*(lv-1),s=Math.min(lv-2,Math.floor(seg)),f=seg-s;const a=pos(path[s][0],path[s][1]),b=pos(path[s+1][0],path[s+1][1]);const x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f;tx.drawImage(SP.i,x-14,y-14,28,28)}
+ if(Math.floor(t/2400)!==pulse){pulse=Math.floor(t/2400);used++;document.getElementById('lf').textContent='#'+(used+1)}}
+
+const pc=document.getElementById('pc'),px=pc.getContext('2d'),P=1500;let PW=0,PH=0,DPR=1;
+const shapes=[[],[],[],[]],kind=[];
+{let s=11;const r=()=>(s=s*16807%2147483647)/2147483647;
+ for(let i=0;i<P;i++){if(i<P*.82){const f=Math.floor(r()*6),a=r()*2-1,b=r()*2-1;let c=[[a,b,1],[a,b,-1],[a,1,b],[a,-1,b],[1,a,b],[-1,a,b]][f];const m=Math.hypot(...c),k=.55+.45/m;shapes[0].push(c.map(v=>v*.72*k))}else{const th=r()*6.283,rr=.18*Math.sqrt(r());shapes[0].push([Math.cos(th)*rr,Math.sin(th)*rr-.05,.95*.72])}}
+ for(let i=0;i<P;i++){const k=i%1024,gx=k%32,gy=Math.floor(k/32);shapes[1].push([(gx/31*2-1)*.92,(gy/31*2-1)*.92,i>=1024?(r()-.5)*.6:0])}
+ for(let i=0;i<P;i++){const rad=.45,H=1.15,TW=Math.PI*5;if(r()<.32){const c=Math.floor(r()*67),q=c/66,ang=q*TW,t=r()*2-1;shapes[2].push([Math.cos(ang)*rad*t,(q*2-1)*H,Math.sin(ang)*rad*t])}else{const q=r(),ang=q*TW+(i%2)*Math.PI;shapes[2].push([Math.cos(ang)*rad,(q*2-1)*H,Math.sin(ang)*rad])}}
+ for(let i=0;i<P;i++){if(i<P*.85){const u=r(),v=r()*2-1;const y=-.95+u*1.9;const w=u<.55?.85:.85*Math.sqrt(Math.max(0,1-(u-.55)/.45));shapes[3].push([v*w,y,(1-v*v)*.25-.1])}else{const th=(i/(P*.15))*6.283;shapes[3].push([Math.cos(th)*1.35,Math.sin(th)*.35-.1,Math.sin(th)*1.35*.4])}}
+ for(let i=0;i<P;i++)kind.push(r()<.08?'g':r()<.22?'i':r()<.5?'w':'d')}
+let prog=0,mx=0,my=0;
+const roP=new ResizeObserver(()=>{DPR=Math.min(2,devicePixelRatio||1);PW=pc.clientWidth;PH=pc.clientHeight;pc.width=PW*DPR;pc.height=PH*DPR});roP.observe(pc);
+pc.parentNode.addEventListener('pointermove',e=>{const b=pc.getBoundingClientRect();mx=(e.clientX-b.left)/b.width-.5;my=(e.clientY-b.top)/b.height-.5});
+const nav=document.getElementById('nav');
+function onScroll(){nav.classList.toggle('solid',scrollY>40);const th=document.getElementById('shield');const h=th.offsetHeight-innerHeight;const raw=(scrollY-th.offsetTop)/h*4;prog=Math.max(0,Math.min(3,raw-.5));setChap(Math.min(3,Math.max(0,Math.round(prog))));
+ document.querySelectorAll('#chap .bar i').forEach((b,k)=>b.style.width=Math.max(0,Math.min(1,raw-k))*100+'%');
+ document.querySelectorAll('.reveal:not(.in)').forEach(el=>{if(el.getBoundingClientRect().top<innerHeight*.9){el.classList.add('in');if(!typed&&el.classList.contains('term')){typed=true;typeTerm()}}})}
+addEventListener('scroll',onScroll,{passive:true});
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const buf=new Array(P);
+function particles(t){if(!PW)return;px.setTransform(DPR,0,0,DPR,0,0);px.clearRect(0,0,PW,PH);
+ const seg=Math.min(2,Math.floor(prog)),f=ease(Math.min(1,Math.max(0,prog-seg)));const A=shapes[seg],Bs=shapes[seg+1];
+ const ry=(RM?.5:Math.sin(t*.0004)*.55)+mx*.8,rx=-.22+my*.5,cy=Math.cos(ry),sy=Math.sin(ry),cx=Math.cos(rx),sx=Math.sin(rx);
+ const S=Math.min(PW,PH)*.36,ox=PW*.5,oy=PH*.5;const wave=RM?0:t*.003;
+ for(let i=0;i<P;i++){const a=A[i],b=Bs[i];let x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f,z=a[2]+(b[2]-a[2])*f;
+  if(seg===1&&f<.5||seg===0&&f>.5){z+=Math.sin(x*4+wave)*.06*(1-Math.abs(f-.5)*2)}
+  let X=x*cy+z*sy,Z=-x*sy+z*cy;const Y=y*cx-Z*sx;Z=y*sx+Z*cx;const p=2.8/(2.8+Z);buf[i]=[ox+X*S*p,oy+Y*S*p,p,Z,i]}
+ buf.sort((m,n)=>n[3]-m[3]);
+ px.globalCompositeOperation='lighter';const kz=Math.max(.55,Math.min(1,S/280));
+ for(const [X,Y,p,Z,i] of buf){const k=kind[i];const sz=(k==='g'||k==='i'?11:k==='w'?8:7)*p*kz;px.globalAlpha=Math.max(.12,Math.min(1,.25+.7*(p-.75)*2));px.drawImage(SP[k],X-sz/2,Y-sz/2,sz,sz)}
+ px.globalCompositeOperation='source-over';px.globalAlpha=1}
+let vis=false;new IntersectionObserver(e=>{vis=e[0].isIntersecting}).observe(document.getElementById('shield'));
+function loop(t){tree(t);if(vis)particles(t);if(!RM)requestAnimationFrame(loop)}
+apply();document.getElementById('tp').textContent='';onScroll();requestAnimationFrame(loop);
+requestAnimationFrame(()=>document.body.classList.add('ready'));
+const cur=document.querySelector('.cursor');addEventListener('pointermove',e=>{cur.style.transform=`translate(${e.clientX}px,${e.clientY}px)`;cur.style.opacity=1;cur.classList.toggle('hot',!!e.target.closest('a,button,summary'))},{passive:true});
+if(RM){setInterval(()=>tree(0),1500);addEventListener('scroll',()=>particles(0),{passive:true});setTimeout(()=>particles(0),300)}
+}
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+
+// Hero backdrop: a slow, cinematic dawn over a planet seen from orbit.
+// One full-screen shader, no geometry: atmosphere scattering, drifting cloud
+// systems, the terminator line, a low sun breaking over the limb, film grain.
+import * as THREE from "three";
+
+const canvas = document.getElementById("stage");
+const ready = () => dispatchEvent(new Event("sexte:stage-ready"));
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
+} catch {
+  canvas.style.display = "none";
+  ready();
+  throw new Error("no webgl");
+}
+const DPR = Math.min(devicePixelRatio, 2);
+renderer.setPixelRatio(DPR);
+
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+const uniforms = {
+  uTime: { value: 0 },
+  uRes: { value: new THREE.Vector2(1, 1) },
+  uMouse: { value: new THREE.Vector2(0, 0) },
+  uScroll: { value: 0 },
+  uMobile: { value: 0 },
+};
+
+const frag = /* glsl */ `
+precision highp float;
+uniform float uTime; uniform vec2 uRes; uniform vec2 uMouse; uniform float uScroll; uniform float uMobile;
+varying vec2 vUv;
+
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+float fbm(vec2 p){ float v=0.0, a=0.5; mat2 m=mat2(1.6,1.2,-1.2,1.6); for(int i=0;i<6;i++){ v+=a*noise(p); p=m*p; a*=0.5; } return v; }
+
+void main(){
+  vec2 uv = vUv;
+  float asp = uRes.x / uRes.y;
+  vec2 p = (uv - 0.5) * vec2(asp, 1.0);
+  p += uMouse * vec2(0.025, 0.015);
+
+  // planet: a huge disc whose limb arcs across the lower part of the frame
+  float R = mix(2.3, 1.55, uMobile);
+  vec2 C = vec2(mix(-0.1, 0.0, uMobile), -R - mix(0.12, 0.2, uMobile) + uScroll * 0.18);
+  vec2 d = p - C;
+  float r = length(d);
+  float limb = r - R;                       // <0 inside the planet
+
+  // sun sits just above the limb, slightly left of centre
+  vec2 sunP = C + normalize(vec2(0.26, 1.0)) * (R + 0.05);
+  float sd = length(p - sunP);
+
+  // ---- space and atmosphere
+  vec3 space = mix(vec3(0.010,0.020,0.030), vec3(0.020,0.045,0.060), smoothstep(0.6, -0.4, p.y));
+  vec2 sc = floor(uv*uRes/2.0); float stars = step(0.9985, hash(sc + 17.0)) * smoothstep(0.0, 0.5, limb) * (0.4+0.6*sin(uTime*1.5+hash(sc)*40.0));
+  space += vec3(0.75,0.85,1.0) * stars * 0.8;
+
+  float atmo = exp(-max(limb,0.0) * 9.0) * smoothstep(-0.02, 0.0, limb);
+  float haze = exp(-max(limb,0.0) * 2.4);
+  vec3 rayleigh = vec3(0.30,0.66,0.86);
+  vec3 dawn = vec3(1.0,0.72,0.45);
+  float sunSide = exp(-sd * 1.6);
+  vec3 col = space;
+  col += rayleigh * haze * 0.22;
+  col += mix(rayleigh, dawn, sunSide*0.75) * atmo * (0.55 + sunSide * 1.6);
+
+  // ---- surface
+  if (limb < 0.0) {
+    float z = sqrt(max(R*R - r*r, 0.0)) / R;           // sphere height, 0 at the limb
+    vec2 s = d / R;
+    vec2 q = s / (0.35 + z) * 1.6;                     // foreshortened coordinates near the limb
+    q.x += uTime * 0.006;
+    vec2 w = vec2(fbm(q*1.4 + uTime*0.01), fbm(q*1.4 + 7.3));
+    float cloud = fbm(q*2.2 + w*1.6);
+    cloud = smoothstep(0.42, 0.78, cloud);
+    float band = fbm(q*0.6 - 3.0);
+    vec3 ocean = mix(vec3(0.012,0.040,0.058), vec3(0.03,0.09,0.11), band);
+    vec3 cl = mix(vec3(0.55,0.70,0.76), vec3(0.95,0.93,0.88), cloud);
+    // light: strongest towards the sun, fading into night
+    float lit = smoothstep(-0.25, 0.9, dot(normalize(vec2(s.x, z+0.2)), normalize(vec2(0.26, 1.0))));
+    lit *= smoothstep(0.0, 0.25, z + 0.05);
+    vec3 surf = mix(ocean, cl, cloud * 0.9) * (0.08 + lit * 0.9);
+    // warm rim where the sunrise hits the clouds
+    surf += dawn * pow(1.0 - z, 6.0) * sunSide * 0.9;
+    // scattering on the limb
+    surf += rayleigh * pow(1.0 - z, 3.0) * 0.35;
+    col = mix(col, surf, smoothstep(0.0, -0.006, limb));
+  }
+
+  // ---- sun: core, bloom, anamorphic streak, soft rays
+  float core = exp(-sd * 55.0);
+  float bloom = exp(-sd * 7.0) * 0.55 + exp(-sd * 2.2) * 0.18;
+  vec2 rel = p - sunP;
+  float streak = exp(-abs(rel.y) * 90.0) * exp(-abs(rel.x) * 1.6) * 0.6;
+  float ang = atan(rel.y, rel.x);
+  float rays = pow(max(0.0, fbm(vec2(ang*6.0, uTime*0.05))), 3.0) * exp(-sd * 2.5) * 0.35 * step(0.0, rel.y + 0.02);
+  col += vec3(1.0,0.95,0.85) * core * 2.2;
+  col += mix(vec3(0.75,0.9,1.0), dawn, 0.35) * (bloom + rays);
+  col += vec3(0.6,0.85,1.0) * streak;
+
+
+  // ---- the comet: enters top-right and grazes down over the planet, just above the air
+  {
+    float period = 20.0;
+    float cyc = mod(uTime + 18.6, period) / period;   // enters ~2 s after load
+    float act = 0.8;
+    float k = clamp(cyc / act, 0.0, 1.0);
+    float on = step(cyc, act);
+    float ke = k * (2.0 - k) * 0.35 + k * 0.65;               // slight deceleration as it nears the limb
+    // quadratic bezier path in screen space, right side, clear of the headline
+    vec2 P0 = mix(vec2(1.05, 0.50), vec2(0.40, 0.55), uMobile);
+    vec2 P1 = mix(vec2(0.62, 0.26), vec2(0.18, 0.20), uMobile);
+    vec2 P2 = mix(vec2(0.14, -0.03), vec2(-0.12, -0.10), uMobile);
+    P2.y += uScroll * 0.18; P1.y += uScroll * 0.09;
+    vec2 head = mix(mix(P0, P1, ke), mix(P1, P2, ke), ke);
+    vec2 vel = normalize(2.0 * (1.0 - ke) * (P1 - P0) + 2.0 * ke * (P2 - P1));
+    vec2 ax = -vel;                                           // tail axis (trails the motion)
+    vec2 pr = vec2(-ax.y, ax.x);
+    vec2 rel = p - head;
+    float u = dot(rel, ax), v = dot(rel, pr);
+    float d0 = length(rel);
+    float fade = smoothstep(1.0, 0.82, k) * on;
+    float heat = 0.75 + 0.5 * smoothstep(0.3, 0.95, k);       // brightens as it nears the planet
+
+    // dust tail: wide, curved, with striae
+    float L = 0.62;
+    float uu = max(u, 0.0);
+    float vb = v + uu * uu * 0.55;                            // curves away from the sun side
+    float w = 0.005 + uu * 0.085;
+    float along = smoothstep(-0.004, 0.02, u) * exp(-uu / L * 2.6);
+    float gauss = exp(-vb * vb / (w * w));
+    float striae = 0.55 + 0.45 * fbm(vec2(vb / w * 1.6, uu * 7.0 - uTime * 0.35));
+    float synd = 0.7 + 0.3 * sin(uu * 55.0 - uTime * 2.0 + vb / w);
+    float dust = along * gauss * striae * synd;
+    float dustHalo = along * exp(-vb * vb / (w * w * 6.0)) * 0.25;
+
+    // ion tail: straight, pointing away from the sun, thin blue filaments
+    vec2 anti = normalize(head - sunP);
+    vec2 ip = vec2(-anti.y, anti.x);
+    float iu = dot(rel, anti), iv = dot(rel, ip);
+    float iuu = max(iu, 0.0);
+    float iw = 0.0016 + iuu * 0.022;
+    float ion = smoothstep(-0.003, 0.03, iu) * exp(-iuu * 2.8) * exp(-iv * iv / (iw * iw));
+    float fil = 0.45 + 0.55 * pow(abs(sin(iv / iw * 3.2 + iuu * 9.0 - uTime * 1.2)), 3.0);
+    ion *= fil * (0.7 + 0.3 * noise(vec2(iuu * 18.0 - uTime * 3.0, iv / iw)));
+
+    // debris: tiny sparks shed behind the head
+    vec2 g = vec2(uu * 260.0 - uTime * 6.0, vb * 900.0);
+    vec2 gi = floor(g), gf = fract(g) - 0.5;
+    float hs = hash(gi + 3.1);
+    float spark = step(0.86, hs) * exp(-dot(gf, gf) * 40.0) * along * exp(-vb * vb / (w * w * 1.6)) * (0.5 + 0.5 * sin(uTime * 9.0 + hs * 50.0));
+
+    // head: pin-point nucleus, layered coma, soft bloom, faint diffraction spikes
+    float nucleus = exp(-d0 * d0 * 2.2e5) * 4.0;
+    float coma = exp(-d0 * 120.0) * 1.4 + exp(-d0 * 40.0) * 0.6 + exp(-d0 * 14.0) * 0.2;
+    float bloom = exp(-d0 * 3.5) * 0.05;
+    vec2 sr = vec2(dot(rel, normalize(vec2(1.0, 1.0))), dot(rel, normalize(vec2(-1.0, 1.0))));
+    float spikes = (exp(-abs(sr.x) * 1800.0) * exp(-abs(sr.y) * 45.0) + exp(-abs(sr.y) * 1800.0) * exp(-abs(sr.x) * 45.0)) * 0.22;
+
+    vec3 cometCol = vec3(1.0, 0.99, 0.97) * nucleus
+                  + vec3(0.72, 0.97, 0.94) * coma
+                  + vec3(0.55, 0.85, 1.0) * bloom
+                  + vec3(0.85, 0.95, 1.0) * spikes
+                  + vec3(0.98, 0.93, 0.84) * (dust * 1.5 + dustHalo) * (1.0 + 1.5 * exp(-uu * 14.0))
+                  + vec3(0.36, 0.70, 1.0) * ion * 1.25
+                  + vec3(1.0, 0.95, 0.85) * spark * 1.4;
+    col += cometCol * fade * heat;
+
+    // its light on the atmosphere and the cloud tops beneath it
+    vec2 hd = head - C;
+    vec2 below = C + normalize(hd) * R;
+    float hAlt = length(hd) - R;
+    float glow = exp(-length(p - below) * 7.0) * exp(-hAlt * 6.0);
+    col += vec3(0.40, 0.75, 0.95) * glow * exp(-abs(limb) * 18.0) * 0.35 * fade;
+    col += vec3(0.50, 0.80, 0.90) * glow * step(limb, 0.0) * 0.10 * fade;
+  }
+
+  // ---- grade: lift shadows to teal, vignette, grain
+  col = col / (1.0 + col * 0.65);
+  col = pow(col, vec3(0.92));
+  col += vec3(0.004,0.010,0.014);
+  float vig = smoothstep(1.25, 0.25, length((uv-0.5)*vec2(asp*0.9,1.0)));
+  col *= mix(0.55, 1.0, vig);
+  col += (hash(uv*uRes + fract(uTime)*100.0) - 0.5) * 0.035;
+
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const mat = new THREE.ShaderMaterial({
+  uniforms,
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: frag,
+  depthTest: false,
+  depthWrite: false,
+});
+scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
+
+const resize = () => {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  uniforms.uRes.value.set(w * DPR, h * DPR);
+  uniforms.uMobile.value = w < 820 ? 1 : 0;
+};
+new ResizeObserver(resize).observe(canvas);
+resize();
+
+const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+addEventListener("pointermove", (e) => {
+  mouse.tx = (e.clientX / innerWidth) * 2 - 1;
+  mouse.ty = -((e.clientY / innerHeight) * 2 - 1);
+}, { passive: true });
+
+let visible = true, onHome = true;
+new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(canvas);
+
+
+const clock = new THREE.Clock();
+const T_OFF = +(new URLSearchParams(location.search).get("t") || 0);
+let first = true;
+const frame = () => {
+  requestAnimationFrame(frame);
+  if (!visible || !onHome) return;
+  mouse.x += (mouse.tx - mouse.x) * 0.03;
+  mouse.y += (mouse.ty - mouse.y) * 0.03;
+  const hero = canvas.parentElement.getBoundingClientRect();
+  uniforms.uScroll.value = Math.min(1, Math.max(0, -hero.top / hero.height));
+  uniforms.uTime.value = clock.getElapsedTime() + T_OFF;
+  uniforms.uMouse.value.set(mouse.x, mouse.y);
+  renderer.render(scene, camera);
+  if (first) {
+    first = false;
+    ready();
+  }
+};
+frame();
+
+// Network backdrop: light trails racing along a dark plane toward a glowing horizon.
+// "The fast lane": every streak is a block landing, 100 ms apart.
+
+
+const cv = document.getElementById("lanes");
+if (cv) {
+  let r;
+  try {
+    r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: true, powerPreference: "high-performance" });
+  } catch {
+    cv.remove();
+  }
+  if (r) {
+    const DPR = Math.min(devicePixelRatio, 1.5);
+    r.setPixelRatio(DPR);
+    const u = { uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uMouse: { value: new THREE.Vector2() } };
+    const m = new THREE.ShaderMaterial({
+      uniforms: u, transparent: true, depthTest: false,
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }",
+      fragmentShader: `
+        precision highp float;
+        uniform float uTime; uniform vec2 uRes; uniform vec2 uMouse; varying vec2 vUv;
+        float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
+        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+        void main(){
+          float asp = uRes.x/uRes.y;
+          vec2 p = (vUv-0.5)*vec2(asp,1.0);
+          p.x += uMouse.x*0.04;
+          float horizon = 0.02 + uMouse.y*0.015;
+          vec3 col = vec3(0.0);
+          float a = 0.0;
+          // horizon glow
+          float hg = exp(-abs(p.y-horizon)*9.0);
+          col += vec3(0.30,0.62,0.78)*hg*0.35 + vec3(1.0,0.82,0.62)*exp(-length(vec2(p.x*0.6, p.y-horizon))*6.0)*0.25;
+          a += hg*0.6;
+          if (p.y < horizon) {
+            float y = horizon - p.y;
+            float z = 0.35/y;                       // depth along the plane
+            float x = p.x*z;                        // lateral position on the plane
+            float fog = exp(-z*0.14);
+            // faint grid
+            float gx = abs(fract(x*0.5)-0.5);
+            float gz = abs(fract(z*0.25 - uTime*0.6)-0.5);
+            float grid = (smoothstep(0.02*z, 0.0, gx*2.0)*0.25 + smoothstep(0.03*z,0.0,gz*2.0)*0.12) * fog;
+            col += vec3(0.35,0.62,0.72)*grid*0.6;
+            a += grid*0.5;
+            // lanes with streaks
+            float lane = floor(x*2.2);
+            float lx = fract(x*2.2)-0.5;
+            float seed = h1(lane+11.0);
+            float speed = 5.0 + seed*9.0;
+            float phase = fract((z + uTime*speed*0.5)*0.11 + seed*7.0);
+            float head = smoothstep(0.0, 0.003, phase) * smoothstep(0.3, 0.0, phase);
+            float tail = pow(1.0-phase, 5.0);
+            float width = smoothstep(0.035 + 0.012*z, 0.0, abs(lx)) * step(0.2, seed);
+            float streak = (head*0.8 + tail*0.9) * width * fog;
+            vec3 tint = mix(vec3(0.62,0.86,0.94), vec3(1.0,0.88,0.70), step(0.82, seed));
+            col += tint*streak*2.2;
+            a += streak;
+            // wet reflection of the horizon
+            col += vec3(0.25,0.5,0.62)*exp(-y*14.0)*0.25*(0.6+0.4*h2(vec2(floor(x*8.0), floor(z*2.0))));
+          }
+          col += (h2(vUv*uRes + fract(uTime)*50.0)-0.5)*0.03;
+          gl_FragColor = vec4(col, clamp(a,0.0,1.0)*0.95 + 0.0);
+        }`,
+    });
+    const scene = new THREE.Scene();
+    scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m));
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const size = () => {
+      const w = cv.clientWidth, h = cv.clientHeight;
+      r.setSize(w, h, false);
+      u.uRes.value.set(w * DPR, h * DPR);
+    };
+    new ResizeObserver(size).observe(cv);
+    size();
+    let vis = false, home = true;
+    new IntersectionObserver(([e]) => (vis = e.isIntersecting)).observe(cv);
+    
+    const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+    addEventListener("pointermove", (e) => { mouse.tx = (e.clientX / innerWidth) * 2 - 1; mouse.ty = -((e.clientY / innerHeight) * 2 - 1); }, { passive: true });
+    const clock = new THREE.Clock();
+    const loop = () => {
+      requestAnimationFrame(loop);
+      if (!vis || !home) return;
+      mouse.x += (mouse.tx - mouse.x) * 0.04;
+      mouse.y += (mouse.ty - mouse.y) * 0.04;
+      u.uMouse.value.set(mouse.x, mouse.y);
+      u.uTime.value = clock.getElapsedTime();
+      r.render(scene, cam);
+    };
+    loop();
+  }
+}
+
+</script>
+</body>
+</html>
